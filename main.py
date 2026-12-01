@@ -34,12 +34,33 @@ class NexoraBot(commands.Bot):
         super().__init__(command_prefix="!", intents=intents)
 
     async def setup_hook(self):
-        self.add_view(TicketView())
+        self.add_view(PanelView())
         self.add_view(CloseTicketView())
         await self.tree.sync()
         print(f"Comandi slash sincronizzati per {self.user}")
 
 bot = NexoraBot()
+
+# --- FUNZIONE CREAZIONE TICKET ---
+async def crea_ticket(interaction: discord.Interaction, tipo: str, prefisso: str, colore: discord.Color):
+    guild = interaction.guild
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(read_messages=False),
+        interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
+        guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
+    }
+
+    nome_canale = f"{prefisso}-{interaction.user.name}".lower()
+    channel = await guild.create_text_channel(name=nome_canale, overwrites=overwrites)
+
+    embed = discord.Embed(
+        title=f"Nexora - {tipo}",
+        description=f"Ciao {interaction.user.mention}, hai aperto un ticket per **{tipo}**.\nScrivi qui i dettagli, lo staff ti risponderà al più presto.",
+        color=colore
+    )
+    embed.set_footer(text="Nexora Support System")
+    await channel.send(content=f"{interaction.user.mention}", embed=embed, view=CloseTicketView())
+    await interaction.response.send_message(f"Ticket **{tipo}** creato: {channel.mention}", ephemeral=True)
 
 # --- SISTEMA TICKET ---
 class CloseTicketView(discord.ui.View):
@@ -51,33 +72,22 @@ class CloseTicketView(discord.ui.View):
         await interaction.response.send_message("Chiusura del ticket in corso...", ephemeral=True)
         await interaction.channel.delete()
 
-class TicketView(discord.ui.View):
+class PanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Apri Ticket", style=discord.ButtonStyle.primary, emoji="📩", custom_id="nexora_open_ticket")
-    async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        guild = interaction.guild
-        overwrites = {
-            guild.default_role: discord.PermissionOverwrite(read_messages=False),
-            interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
-            guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
-        }
+    @discord.ui.button(label="Support", style=discord.ButtonStyle.primary, emoji="🛠️", custom_id="nexora_ticket_support")
+    async def support_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await crea_ticket(interaction, tipo="Support", prefisso="support", colore=discord.Color.blue())
 
-        channel = await guild.create_text_channel(name=f"ticket-{interaction.user.name}", overwrites=overwrites)
-
-        embed = discord.Embed(
-            title="Nexora Supporto",
-            description=f"Ciao {interaction.user.mention}, lo staff ti risponderà al più presto.\nDescrivi qui il tuo problema.",
-            color=discord.Color.blue()
-        )
-        await channel.send(embed=embed, view=CloseTicketView())
-        await interaction.response.send_message(f"Ticket creato: {channel.mention}", ephemeral=True)
+    @discord.ui.button(label="Refund Request", style=discord.ButtonStyle.secondary, emoji="💸", custom_id="nexora_ticket_refund")
+    async def refund_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await crea_ticket(interaction, tipo="Refund Request", prefisso="refund", colore=discord.Color.gold())
 
 # --- EVENTI ---
 @bot.event
 async def on_ready():
-    await bot.change_presence(activity=discord.Game(name="Nexora | /help"))
+    await bot.change_presence(activity=discord.Game(name="Nexora | !panel"))
     print(f"Nexora connesso come {bot.user}")
 
 @bot.event
@@ -101,6 +111,22 @@ async def on_member_join(member):
         await channel.send(content=f"{member.mention}", embed=embed)
 
 # --- COMANDI PREFISSO (!) ---
+@bot.command(name="panel")
+@commands.has_permissions(administrator=True)
+async def panel(ctx):
+    try:
+        await ctx.message.delete()
+    except discord.Forbidden:
+        pass
+
+    embed = discord.Embed(
+        title="🎫 Nexora Ticket Panel",
+        description="Seleziona una categoria qui sotto per aprire un ticket:\n\n• **Support**: assistenza generale, domande o problemi\n• **Refund Request**: richieste di rimborso o ordini",
+        color=discord.Color.from_rgb(88, 101, 242)
+    )
+    embed.set_footer(text="Nexora System")
+    await ctx.send(embed=embed, view=PanelView())
+
 @bot.command(name="say")
 @commands.has_permissions(administrator=True)
 async def say(ctx, *, messaggio: str):
@@ -116,20 +142,8 @@ async def ping(interaction: discord.Interaction):
     latency = round(bot.latency * 1000)
     await interaction.response.send_message(f"🏓 Pong! Latenza: **{latency}ms**", ephemeral=True)
 
-@bot.tree.command(name="ticket-panel", description="Invia il pannello per aprire i ticket")
-@app_commands.checks.has_permissions(administrator=True)
-async def ticket_panel(interaction: discord.Interaction):
-    embed = discord.Embed(
-        title="🎫 Centro Supporto Nexora",
-        description="Hai bisogno di aiuto o vuoi fare un acquisto?\nClicca il pulsante qui sotto per aprire un ticket privato con lo staff.",
-        color=discord.Color.blue()
-    )
-    embed.set_footer(text="Nexora System")
-    await interaction.channel.send(embed=embed, view=TicketView())
-    await interaction.response.send_message("Pannello ticket inviato!", ephemeral=True)
-
 @bot.tree.command(name="clear", description="Elimina un numero specificato di messaggi")
-@app.commands.checks.has_permissions(manage_messages=True)
+@app_commands.checks.has_permissions(manage_messages=True)
 async def clear(interaction: discord.Interaction, quantita: int):
     await interaction.response.defer(ephemeral=True)
     deleted = await interaction.channel.purge(limit=quantita)
