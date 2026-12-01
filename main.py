@@ -1,28 +1,27 @@
 import os
+import threading
 import discord
-from discord.ext import commands
 from discord import app_commands
+from discord.ext import commands
 from flask import Flask
-from threading import Thread
 
 # --- ID CONFIGURATI ---
 WELCOME_CHANNEL_ID = 1575931261497774082
 AUTO_ROLE_ID = 1577353497027022858
 
 # --- KEEP ALIVE (PER RENDER) ---
-app = Flask('')
+web_app = Flask(__name__)
 
-@app.route('/')
+@web_app.route("/")
 def home():
     return "Nexora Bot is online!"
 
-def run():
+def run_web():
     port = int(os.environ.get("PORT", 8080))
-    app.run(host='0.0.0.0', port=port)
+    web_app.run(host="0.0.0.0", port=port)
 
 def keep_alive():
-    t = Thread(target=run)
-    t.daemon = True
+    t = threading.Thread(target=run_web, daemon=True)
     t.start()
 
 # --- CONFIGURAZIONE BOT NEXORA ---
@@ -47,7 +46,7 @@ async def crea_ticket(interaction: discord.Interaction, tipo: str, prefisso: str
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(read_messages=False),
         interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
-        guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
+        guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True),
     }
 
     nome_canale = f"{prefisso}-{interaction.user.name}".lower()
@@ -56,7 +55,7 @@ async def crea_ticket(interaction: discord.Interaction, tipo: str, prefisso: str
     embed = discord.Embed(
         title=f"Nexora - {tipo}",
         description=f"Ciao {interaction.user.mention}, hai aperto un ticket per **{tipo}**.\nScrivi qui i dettagli, lo staff ti risponderà al più presto.",
-        color=colore
+        color=colore,
     )
     embed.set_footer(text="Nexora Support System")
     await channel.send(content=f"{interaction.user.mention}", embed=embed, view=CloseTicketView())
@@ -104,7 +103,7 @@ async def on_member_join(member):
         embed = discord.Embed(
             title=f"👋 Benvenuto su {member.guild.name}!",
             description=f"Ciao {member.mention}, benvenuto nel server!\nSei il membro **#{member.guild.member_count}**.",
-            color=discord.Color.from_rgb(88, 101, 242)
+            color=discord.Color.from_rgb(88, 101, 242),
         )
         embed.set_thumbnail(url=member.display_avatar.url)
         embed.set_footer(text="Powered by Nexora")
@@ -122,7 +121,7 @@ async def panel(ctx):
     embed = discord.Embed(
         title="🎫 Nexora Ticket Panel",
         description="Seleziona una categoria qui sotto per aprire un ticket:\n\n• **Support**: assistenza generale, domande o problemi\n• **Refund Request**: richieste di rimborso o ordini",
-        color=discord.Color.from_rgb(88, 101, 242)
+        color=discord.Color.from_rgb(88, 101, 242),
     )
     embed.set_footer(text="Nexora System")
     await ctx.send(embed=embed, view=PanelView())
@@ -152,8 +151,8 @@ async def clear(interaction: discord.Interaction, quantita: int):
 # --- AVVIO ---
 if __name__ == "__main__":
     keep_alive()
-    TOKEN = os.environ.get("TOKEN")
-    if not TOKEN:
+    token = os.environ.get("TOKEN")
+    if not token:
         print("ERRORE: Variabile d'ambiente TOKEN non trovata!")
     else:
-        bot.run(TOKEN)
+        bot.run(token.strip())
