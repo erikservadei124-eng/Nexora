@@ -101,6 +101,16 @@ async def on_member_join(member):
         embed.set_footer(text="Powered by Nexora")
         await channel.send(content=f"{member.mention}", embed=embed)
 
+# --- COMANDI PREFISSO (!) ---
+@bot.command(name="say")
+@commands.has_permissions(administrator=True)
+async def say(ctx, *, messaggio: str):
+    try:
+        await ctx.message.delete()
+    except discord.Forbidden:
+        pass
+    await ctx.send(messaggio)
+
 # --- COMANDI SLASH ---
 @bot.tree.command(name="ping", description="Controlla la latenza di Nexora")
 async def ping(interaction: discord.Interaction):
