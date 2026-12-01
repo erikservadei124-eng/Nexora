@@ -22,6 +22,7 @@ def run():
 
 def keep_alive():
     t = Thread(target=run)
+    t.daemon = True
     t.start()
 
 # --- CONFIGURAZIONE BOT NEXORA ---
@@ -62,9 +63,9 @@ class TicketView(discord.ui.View):
             interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
             guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
         }
-        
+
         channel = await guild.create_text_channel(name=f"ticket-{interaction.user.name}", overwrites=overwrites)
-        
+
         embed = discord.Embed(
             title="Nexora Supporto",
             description=f"Ciao {interaction.user.mention}, lo staff ti risponderà al più presto.\nDescrivi qui il tuo problema.",
@@ -81,7 +82,6 @@ async def on_ready():
 
 @bot.event
 async def on_member_join(member):
-    # 1. Assegna il ruolo automatico @User
     role = member.guild.get_role(AUTO_ROLE_ID)
     if role:
         try:
@@ -89,7 +89,6 @@ async def on_member_join(member):
         except discord.Forbidden:
             print("Errore permessi: sposta il ruolo di Nexora sopra il ruolo @User nelle impostazioni del server!")
 
-    # 2. Invia il messaggio di benvenuto nel canale specificato
     channel = bot.get_channel(WELCOME_CHANNEL_ID)
     if channel:
         embed = discord.Embed(
@@ -130,7 +129,7 @@ async def ticket_panel(interaction: discord.Interaction):
     await interaction.response.send_message("Pannello ticket inviato!", ephemeral=True)
 
 @bot.tree.command(name="clear", description="Elimina un numero specificato di messaggi")
-@app_commands.checks.has_permissions(manage_messages=True)
+@app.commands.checks.has_permissions(manage_messages=True)
 async def clear(interaction: discord.Interaction, quantita: int):
     await interaction.response.defer(ephemeral=True)
     deleted = await interaction.channel.purge(limit=quantita)
